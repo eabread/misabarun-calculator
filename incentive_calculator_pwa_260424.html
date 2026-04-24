@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="인센티브 계산기" />
+<meta name="theme-color" content="#111111" />
+<title>인센티브 계산기</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f4f5f7; color: #1a1a1a; min-height: 100vh; padding: 2rem 1rem; padding-bottom: calc(2rem + env(safe-area-inset-bottom)); }
+  .wrap { max-width: 700px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 700; color: #111; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 8px; }
+  h1::before { content: '📊'; }
+  /* 설치 배너 */
+  .install-banner { display: none; align-items: center; justify-content: space-between; gap: 10px; background: #1a6ef5; color: #fff; padding: 12px 16px; border-radius: 10px; margin-bottom: 1rem; font-size: 14px; }
+  .install-banner.visible { display: flex; }
+  .btn-install { padding: 7px 14px; background: #fff; color: #1a6ef5; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; touch-action: manipulation; }
+  .btn-dismiss { background: none; border: none; color: rgba(255,255,255,0.7); font-size: 20px; cursor: pointer; line-height: 1; touch-action: manipulation; }
+  /* 탭 */
+  .month-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 1.25rem; }
+  .tab { padding: 6px 14px; font-size: 13px; border: 1.5px solid #d0d5dd; border-radius: 20px; background: #fff; color: #555; cursor: pointer; transition: all 0.15s; touch-action: manipulation; }
+  .tab:hover { border-color: #888; color: #111; }
+  .tab.active { background: #111; color: #fff; border-color: #111; }
+  .tab.has-data { border-color: #888; border-style: dashed; }
+  /* 섹션 */
+  .section { background: #fff; border: 1.5px solid #d0d5dd; border-radius: 12px; padding: 1.25rem 1.25rem 1rem; margin-bottom: 1rem; }
+  .section-title-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.9rem; }
+  .section-title { font-size: 12px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: 0.07em; }
+  .btn-copy { padding: 6px 12px; font-size: 12px; border: 1.5px solid #d0d5dd; border-radius: 6px; background: #f4f5f7; color: #555; cursor: pointer; touch-action: manipulation; }
+  .btn-copy:disabled { opacity: 0.35; cursor: not-allowed; }
+  /* 직원 행 */
+  .employee-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+  .emp-name { flex: 1.2; }
+  .emp-salary { flex: 1; }
+  .emp-name input, .emp-salary input, .field-input, .memo-input {
+    width: 100%; padding: 11px 12px; font-size: 16px; background: #f9fafb; border: 1.5px solid #d0d5dd; border-radius: 8px; color: #111; outline: none; -webkit-appearance: none;
+  }
+  .memo-input { min-height: 100px; resize: vertical; font-family: inherit; line-height: 1.5; }
+  .emp-name input:focus, .emp-salary input:focus, .field-input:focus, .memo-input:focus { border-color: #555; background: #fff; }
+  .btn-del { width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid #d0d5dd; background: #fff; color: #999; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; touch-action: manipulation; font-size: 16px; }
+  .btn-add { margin-top: 6px; padding: 11px 14px; font-size: 14px; border: 1.5px solid #d0d5dd; border-radius: 8px; background: #fff; color: #555; cursor: pointer; touch-action: manipulation; width: 100%; }
+  /* 필드 행 */
+  .field-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .field-row:last-of-type { margin-bottom: 0; }
+  .field-label { font-size: 14px; color: #555; width: 140px; flex-shrink: 0; font-weight: 500; }
+  .unit { font-size: 13px; color: #aaa; flex-shrink: 0; }
+  .revenue-sum-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1.5px dashed #e0e0e0; }
+  .revenue-sum-label { font-size: 14px; color: #333; width: 140px; flex-shrink: 0; font-weight: 600; }
+  .revenue-sum-value { font-size: 15px; font-weight: 700; color: #1a6ef5; }
+  .carry-over-info { font-size: 12px; color: #e67e22; margin-top: 5px; font-weight: 500; }
+  .error-msg { font-size: 13px; color: #c0392b; margin-top: 8px; min-height: 18px; }
+  /* 결과 */
+  .results-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 0.5rem; }
+  .metric { background: #fff; border: 1.5px solid #d0d5dd; border-radius: 10px; padding: 1rem 1rem; }
+  .metric-label { font-size: 11px; color: #888; margin-bottom: 6px; font-weight: 500; }
+  .metric-value { font-size: 16px; font-weight: 600; color: #111; word-break: break-all; }
+  .metric-value.accent { color: #1a6ef5; }
+  .metric-value.negative { color: #c0392b; }
+  /* 토글 스위치 */
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; padding-top: 14px; border-top: 1.5px dashed #e0e0e0; }
+  .toggle-label { font-size: 14px; color: #555; font-weight: 500; }
+  .toggle-label span { display: block; font-size: 11px; color: #aaa; margin-top: 2px; font-weight: 400; }
+  .toggle-wrap { position: relative; width: 48px; height: 28px; flex-shrink: 0; }
+  .toggle-wrap input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .toggle-slider { position: absolute; inset: 0; background: #d0d5dd; border-radius: 28px; cursor: pointer; transition: background 0.2s; touch-action: manipulation; }
+  .toggle-slider::before { content: ''; position: absolute; width: 22px; height: 22px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: transform 0.2s; box-shadow: 0 1px 4px rgba(0,0,0,0.18); }
+  .toggle-wrap input:checked + .toggle-slider { background: #1a6ef5; }
+  .toggle-wrap input:checked + .toggle-slider::before { transform: translateX(20px); }
+  /* 토스트 */
+  .toast { position: fixed; bottom: calc(24px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%) translateY(60px); background: #111; color: #fff; font-size: 13px; padding: 8px 18px; border-radius: 20px; opacity: 0; transition: all 0.25s; z-index: 999; white-space: nowrap; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>인센티브 계산기</h1>
+
+  <!-- 홈 화면 추가 배너 -->
+  <div class="install-banner" id="install-banner">
+    <span>📲 홈 화면에 앱으로 추가하세요</span>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="btn-install" id="btn-install">추가하기</button>
+      <button class="btn-dismiss" id="btn-dismiss">✕</button>
+    </div>
+  </div>
+
+  <div class="month-tabs" id="month-tabs"></div>
+
+  <div class="section">
+    <div class="section-title-row">
+      <div class="section-title">직원 급여 (만원)</div>
+      <button class="btn-copy" id="btn-copy-prev" onclick="copyFromPrev()">← 이전 달 불러오기</button>
+    </div>
+    <div id="employee-list"></div>
+    <button class="btn-add" onclick="addEmployee()">+ 직원 추가</button>
+  </div>
+
+  <!-- 월매출: 수납액 + 청구액 -->
+  <div class="section">
+    <div class="section-title" style="margin-bottom:12px;">월매출 (만원)</div>
+    <div class="field-row">
+      <span class="field-label">수납액</span>
+      <input class="field-input" type="text" inputmode="decimal" id="revenue-received" placeholder="0.0"
+        oninput="handleDecimalInput(this); onRevenueInput()" />
+      <span class="unit">만원</span>
+    </div>
+    <div class="field-row">
+      <span class="field-label">청구액</span>
+      <input class="field-input" type="text" inputmode="decimal" id="revenue-billed" placeholder="0.0"
+        oninput="handleDecimalInput(this); onRevenueInput()" />
+      <span class="unit">만원</span>
+    </div>
+    <div class="revenue-sum-row">
+      <span class="revenue-sum-label">합계 (월매출)</span>
+      <span class="revenue-sum-value" id="revenue-sum-display">0.0 만원</span>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">사용자 수식 (모든 달 공통)</div>
+    <div class="field-row" style="margin-top:10px;">
+      <span class="field-label">수식 입력</span>
+      <input class="field-input" type="text" id="formula" value="revenue - totalSalary" oninput="saveAndCalc()" />
+    </div>
+    <div class="toggle-row">
+      <div class="toggle-label">
+        이전 달 손실 이월 적용
+        <span id="carry-toggle-desc">손실분을 다음 달에 누적합니다</span>
+      </div>
+      <label class="toggle-wrap">
+        <input type="checkbox" id="carry-toggle" onchange="onCarryToggle()" />
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    <div id="carry-over-display" class="carry-over-info"></div>
+    <div class="error-msg" id="error-msg"></div>
+  </div>
+
+  <div class="results-grid">
+    <div class="metric"><div class="metric-label">총 급여액</div><div class="metric-value" id="out-salary">—</div></div>
+    <div class="metric"><div class="metric-label">월매출 (합계)</div><div class="metric-value" id="out-revenue">—</div></div>
+    <div class="metric"><div class="metric-label">최종 인센티브</div><div class="metric-value accent" id="out-result">—</div></div>
+  </div>
+
+  <div class="section" style="margin-top:1.5rem;">
+    <div class="section-title">월간 메모</div>
+    <textarea class="memo-input" id="memo" placeholder="해당 월의 특이사항을 기록하세요..." oninput="onMemoInput()"></textarea>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── PWA: 서비스 워커 (Blob URL, 단일 파일 오프라인 지원) ─────────────
+const SW_CODE = `
+const CACHE = 'incentive-v2';
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', () => self.clients.claim());
+self.addEventListener('fetch', e => {
+  e.respondWith(
+    caches.match(e.request).then(r => r || fetch(e.request).catch(() => new Response('', {status:408})))
+  );
+});
+`;
+if ('serviceWorker' in navigator) {
+  try {
+    const blob = new Blob([SW_CODE], { type: 'application/javascript' });
+    navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(() => {});
+  } catch(e) {}
+}
+
+// ── PWA: 홈 화면 추가 프롬프트 ──────────────────────────────────────
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-banner').classList.add('visible');
+});
+document.getElementById('btn-install').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  if (outcome === 'accepted') showToast('홈 화면에 추가되었습니다 🎉');
+  deferredPrompt = null;
+  document.getElementById('install-banner').classList.remove('visible');
+});
+document.getElementById('btn-dismiss').addEventListener('click', () => {
+  document.getElementById('install-banner').classList.remove('visible');
+});
+window.addEventListener('appinstalled', () => {
+  document.getElementById('install-banner').classList.remove('visible');
+  showToast('앱이 설치되었습니다 🎉');
+});
+
+// ── 앱 로직 ─────────────────────────────────────────────────────────
+const MONTHS = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+let currentMonth = new Date().getMonth();
+let globalNextId = Date.now();
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem('incentiveData');
+    if (raw) {
+      return JSON.parse(raw).map(m => ({
+        revenueReceived: m.revenueReceived || m.revenue || '',
+        revenueBilled:   m.revenueBilled || '',
+        employees:       m.employees || [],
+        memo:            m.memo || '',
+        formula:         m.formula || 'revenue - totalSalary'
+      }));
+    }
+  } catch(e) {}
+  return Array.from({length: 12}, () => ({
+    revenueReceived: '', revenueBilled: '', employees: [], memo: '', formula: 'revenue - totalSalary'
+  }));
+}
+
+let monthData = loadData();
+const commonFormula = localStorage.getItem('commonFormula') || "revenue - totalSalary";
+monthData.forEach(m => m.formula = commonFormula);
+
+// 이월 손실 토글 상태 (기본값: 켜짐)
+let carryOverEnabled = localStorage.getItem('carryOverEnabled') !== 'false';
+
+function onCarryToggle() {
+  carryOverEnabled = document.getElementById('carry-toggle').checked;
+  try { localStorage.setItem('carryOverEnabled', carryOverEnabled); } catch(e) {}
+  updateCarryToggleUI();
+  calculateAllMonths();
+}
+
+function updateCarryToggleUI() {
+  const cb = document.getElementById('carry-toggle');
+  const desc = document.getElementById('carry-toggle-desc');
+  cb.checked = carryOverEnabled;
+  desc.textContent = carryOverEnabled ? '손실분을 다음 달에 누적합니다' : '각 달을 독립적으로 계산합니다';
+}
+
+// ── 숫자 포맷 ───────────────────────────────────────────────────────
+function formatDecimal(val) {
+  val = String(val).replace(/[^0-9.]/g, '');
+  const parts = val.split('.');
+  if (parts.length > 2) val = parts[0] + '.' + parts.slice(1).join('');
+  if (parts.length === 2 && parts[1].length > 1) val = parts[0] + '.' + parts[1].slice(0, 1);
+  const dotIndex = val.indexOf('.');
+  let intPart = dotIndex >= 0 ? val.slice(0, dotIndex) : val;
+  const decPart = dotIndex >= 0 ? val.slice(dotIndex) : '';
+  intPart = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return intPart + decPart;
+}
+
+function handleDecimalInput(el) {
+  const cursor = el.selectionStart;
+  const oldLen = el.value.length;
+  el.value = formatDecimal(el.value);
+  const diff = el.value.length - oldLen;
+  el.setSelectionRange(cursor + diff, cursor + diff);
+}
+
+function handleNumberInput(el) {
+  const start = el.selectionStart;
+  const oldLen = el.value.length;
+  let val = String(el.value).replace(/[^0-9]/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  el.value = val;
+  const diff = el.value.length - oldLen;
+  el.setSelectionRange(start + diff, start + diff);
+}
+
+function parse(s) { return parseFloat(String(s).replace(/,/g, '')) || 0; }
+function fmt(n) {
+  const rounded = Math.round(n * 10) / 10;
+  return rounded.toLocaleString('ko-KR', { minimumFractionDigits: 0, maximumFractionDigits: 1 }) + ' 만원';
+}
+
+function getRevenue(idx) {
+  return parse(monthData[idx].revenueReceived) + parse(monthData[idx].revenueBilled);
+}
+function updateRevenueSumDisplay() {
+  document.getElementById('revenue-sum-display').textContent = fmt(getRevenue(currentMonth));
+}
+
+function saveData() {
+  try { localStorage.setItem('incentiveData', JSON.stringify(monthData)); } catch(e) {}
+}
+
+function renderTabs() {
+  const c = document.getElementById('month-tabs');
+  c.innerHTML = '';
+  MONTHS.forEach((label, i) => {
+    const hasData = monthData[i].employees.length > 0 ||
+                    monthData[i].revenueReceived !== '' ||
+                    monthData[i].revenueBilled !== '' ||
+                    monthData[i].memo !== '';
+    const btn = document.createElement('button');
+    btn.className = 'tab' + (i === currentMonth ? ' active' : '') + (hasData && i !== currentMonth ? ' has-data' : '');
+    btn.textContent = label;
+    btn.onclick = () => switchMonth(i);
+    c.appendChild(btn);
+  });
+  updateCopyBtn();
+}
+
+function updateCopyBtn() {
+  const btn = document.getElementById('btn-copy-prev');
+  btn.disabled = currentMonth === 0 || monthData[currentMonth - 1].employees.length === 0;
+}
+
+function switchMonth(idx) {
+  currentMonth = idx;
+  renderTabs();
+  renderEmployees();
+  document.getElementById('revenue-received').value = monthData[currentMonth].revenueReceived;
+  document.getElementById('revenue-billed').value   = monthData[currentMonth].revenueBilled;
+  document.getElementById('formula').value          = monthData[0].formula;
+  document.getElementById('memo').value             = monthData[currentMonth].memo || "";
+  updateRevenueSumDisplay();
+  calculateAllMonths();
+}
+
+function saveAndCalc() {
+  const newFormula = document.getElementById('formula').value;
+  monthData.forEach(m => m.formula = newFormula);
+  saveData();
+  try { localStorage.setItem('commonFormula', newFormula); } catch(e) {}
+  calculateAllMonths();
+}
+
+function onRevenueInput() {
+  monthData[currentMonth].revenueReceived = document.getElementById('revenue-received').value;
+  monthData[currentMonth].revenueBilled   = document.getElementById('revenue-billed').value;
+  updateRevenueSumDisplay();
+  saveAndCalc();
+}
+
+function onMemoInput() {
+  monthData[currentMonth].memo = document.getElementById('memo').value;
+  saveData();
+  renderTabs();
+}
+
+function renderEmployees() {
+  const list = document.getElementById('employee-list');
+  list.innerHTML = '';
+  monthData[currentMonth].employees.forEach(emp => {
+    const row = document.createElement('div');
+    row.className = 'employee-row';
+    row.innerHTML = `
+      <div class="emp-name"><input type="text" value="${emp.name}" placeholder="이름" oninput="updateEmp(${emp.id},'name',this.value)" /></div>
+      <div class="emp-salary"><input type="text" inputmode="numeric" value="${formatDecimal(emp.salary)}" placeholder="급여액" oninput="handleNumberInput(this); updateEmp(${emp.id},'salary',this.value)" /></div>
+      <button class="btn-del" onclick="removeEmployee(${emp.id})">×</button>
+    `;
+    list.appendChild(row);
+  });
+  updateCopyBtn();
+}
+
+function addEmployee() {
+  monthData[currentMonth].employees.push({ id: globalNextId++, name: '', salary: '' });
+  renderEmployees();
+  saveAndCalc();
+}
+
+function updateEmp(id, field, value) {
+  const emp = monthData[currentMonth].employees.find(e => e.id === id);
+  if (emp) { emp[field] = value; saveAndCalc(); }
+}
+
+function removeEmployee(id) {
+  monthData[currentMonth].employees = monthData[currentMonth].employees.filter(e => e.id !== id);
+  renderEmployees();
+  saveAndCalc();
+}
+
+function copyFromPrev() {
+  if (currentMonth === 0) return;
+  monthData[currentMonth].employees = monthData[currentMonth - 1].employees.map(e => ({ ...e, id: globalNextId++ }));
+  renderEmployees();
+  saveAndCalc();
+  showToast("이전 달 데이터를 가져왔습니다.");
+}
+
+function calculateAllMonths() {
+  let carryOver = 0;
+  const errEl   = document.getElementById('error-msg');
+  const carryEl = document.getElementById('carry-over-display');
+  errEl.textContent = '';
+  carryEl.textContent = '';
+  const sharedFormula = monthData[0].formula || "revenue - totalSalary";
+
+  for (let i = 0; i < 12; i++) {
+    const revenue     = getRevenue(i);
+    const totalSalary = monthData[i].employees.reduce((s, e) => s + parse(e.salary), 0);
+    try {
+      const fn = new Function('revenue', 'totalSalary', `"use strict"; return (${sharedFormula});`);
+      const baseResult = fn(revenue, totalSalary);
+      let result = carryOverEnabled ? baseResult + carryOver : baseResult;
+      if (carryOverEnabled && result < 0) carryOver = result; else carryOver = 0;
+
+      if (i === currentMonth) {
+        document.getElementById('out-salary').textContent  = fmt(totalSalary);
+        document.getElementById('out-revenue').textContent = revenue ? fmt(revenue) : '0 만원';
+        const resEl = document.getElementById('out-result');
+        resEl.textContent = isNaN(result) ? '—' : fmt(result);
+        resEl.className = `metric-value accent${result < 0 ? ' negative' : ''}`;
+        if (carryOverEnabled && carryOver < 0 && i > 0) {
+          const prevLoss = result - baseResult;
+          if (prevLoss !== 0) carryEl.textContent = `⚠️ 지난달 이월 손실분 ${Math.abs(Math.round(prevLoss * 10) / 10).toLocaleString()}만원이 반영되었습니다.`;
+        }
+      }
+    } catch(e) {
+      if (i === currentMonth) {
+        document.getElementById('out-result').textContent = '—';
+        errEl.textContent = '수식 오류: 변수명을 확인하세요.';
+      }
+      carryOver = 0;
+    }
+  }
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+// 초기 렌더
+updateCarryToggleUI();
+renderTabs();
+renderEmployees();
+document.getElementById('revenue-received').value = monthData[currentMonth].revenueReceived;
+document.getElementById('revenue-billed').value   = monthData[currentMonth].revenueBilled;
+document.getElementById('formula').value          = commonFormula;
+document.getElementById('memo').value             = monthData[currentMonth].memo || "";
+updateRevenueSumDisplay();
+calculateAllMonths();
+</script>
+</body>
+</html>
